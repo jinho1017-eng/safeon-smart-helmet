@@ -4,6 +4,12 @@ ESP32 센서 안전모의 **착용 여부, 충격, 충격 후 움직임 없음**
 
 ![관제 대시보드](docs/screenshots/dashboard.png)
 
+## 제작한 안전모
+
+| 센서 안전모 2대 | 안전모 내부 |
+| --- | --- |
+| ![센서 안전모 2대](docs/photos/helmets.png) | ![안전모 내부](docs/photos/helmet-inside.png) |
+
 ## 담당 역할
 
 - **기간**: 2026.09 ~ 2026.12
@@ -41,6 +47,15 @@ flowchart LR
 | 서버 | Python, FastAPI, pyserial, SQLite |
 | 화면 | HTML, CSS, JavaScript (프레임워크 없음) |
 
+## 배선
+
+| 항목 | 연결 |
+| --- | --- |
+| I2C (두 센서 공용) | SDA → GPIO 21, SCL → GPIO 22 |
+| 센서 전원 | 3.3 V |
+| ADXL345 설정 핀 | CS → 3.3 V, SDO → GND |
+| ESP32 전원 | 5 V 보조배터리 (USB) |
+
 ## 화면
 
 | 현장 도면 | 장치 상세 |
@@ -60,6 +75,8 @@ Windows 10/11, Python 3.10 이상이 필요합니다. 처음 실행할 때는 �
 펌웨어 업로드 방법은 [firmware/README.md](Helmet_Monitor/firmware/README.md)에 있습니다.
 
 ## 테스트
+
+`안전모_관리.bat`를 한 번 실행해 `.venv`가 만들어진 뒤에 실행합니다.
 
 ```powershell
 cd Helmet_Monitor
