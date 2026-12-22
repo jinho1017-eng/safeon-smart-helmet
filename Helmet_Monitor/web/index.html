@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#141517">
+  <meta name="color-scheme" content="dark">
+  <title>SafeOn · 안전모 현장 관제</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/helmet.svg">
+  <link rel="preload" href="/assets/fonts/Inter.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/assets/fonts/JetBrainsMono.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" id="skip-link" href="#main">본문 바로가기</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#/dashboard" aria-label="SafeOn 대시보드">
+        <svg class="ico ico-brand" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v-3a8 8 0 0 1 16 0v3M9.5 5.4v6M14.5 5.4v6M3 16h18v3H3z"/></svg>
+        <span class="brand-name">SafeOn</span>
+        <span class="brand-sub">스마트 안전모 · 현장 관제</span>
+      </a>
+      <div class="header-right">
+        <p class="header-meta"><span id="server-status" class="server-status"><i class="lamp" aria-hidden="true"></i><span id="server-status-text">서버 확인 중</span></span><time id="clock" class="clock">—</time></p>
+        <button id="menu-toggle" class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu"><span class="sr-only" id="menu-toggle-label">메뉴 열기</span><i aria-hidden="true"></i><i aria-hidden="true"></i></button>
+      </div>
+    </div>
+    <nav id="site-menu" class="site-menu" aria-label="주요 메뉴" hidden>
+      <div class="wrap">
+        <ul>
+          <li><a href="#/dashboard" data-nav="dashboard">현장 관제</a></li>
+          <li><a href="#/devices/H-001" data-nav="device" id="nav-device"><span id="nav-device-label">H-001 상세</span></a></li>
+          <li><a href="#/events" data-nav="events">이벤트 기록</a></li>
+          <li><a href="#/settings" data-nav="settings">연결 · 판정 기준</a></li>
+          <li><a href="#/guide" data-nav="guide">운영 안내</a></li>
+        </ul>
+      </div>
+    </nav>
+  </header>
+
+  <div id="server-down" class="notice-bar" role="alert" hidden>
+    <div class="wrap notice-inner"><span class="section-label"><span aria-hidden="true">/</span> 로컬 서버</span><p>서버 응답이 없습니다. 실제 장치의 실시간 값을 비우고 조작을 잠갔습니다. 사고 상태는 마지막으로 받은 내용 그대로 유지합니다. 안전모_관리.bat에서 서버 상태를 확인하세요.</p></div>
+  </div>
+
+  <section id="incident-banner" class="incident" aria-labelledby="incident-title" hidden>
+    <div class="wrap incident-inner">
+      <span class="incident-mark" aria-hidden="true"></span>
+      <div class="incident-copy">
+        <p class="section-label incident-label"><span id="incident-level">주의</span> · <span id="incident-device">H-001</span></p>
+        <strong id="incident-title" class="incident-title"></strong>
+        <span id="incident-detail" class="incident-detail"></span>
+        <span id="incident-others" class="mono-meta" hidden></span>
+      </div>
+      <div class="incident-actions">
+        <span id="incident-ack-state" class="mono-meta"></span>
+        <button id="ack-incident" class="button" type="button">인지 확인</button>
+        <button id="clear-open" class="button" type="button" aria-describedby="clear-hint">상황 해제</button>
+        <button id="incident-respond" class="button button-danger" type="button" hidden>위험 대응</button>
+        <a class="text-link" id="incident-detail-link" href="#/devices/H-001">장치 상세</a>
+        <span id="clear-hint" class="mono-meta clear-hint"></span>
+      </div>
+    </div>
+  </section>
+  <p id="incident-live" class="sr-only" aria-live="assertive"></p>
+
+  <main id="main" tabindex="-1">
+
+    <!-- 01 Dashboard -->
+    <section class="view" data-view="dashboard" aria-labelledby="dash-title" hidden>
+      <div class="wrap dash-head">
+        <div class="dash-title-row">
+          <h1 id="dash-title" class="page-title page-title-sm" tabindex="-1">안전모 현장 관제</h1>
+          <dl class="summary-strip" aria-label="현황 요약">
+            <div><dt>전체</dt><dd id="sum-total">—</dd></div>
+            <div><dt>실제 장치</dt><dd id="sum-real">—</dd></div>
+            <div><dt>시연 고정</dt><dd id="sum-fixed">—</dd></div>
+            <div><dt>수신 중</dt><dd id="sum-online">—</dd></div>
+            <div><dt>진행 중</dt><dd id="sum-incidents">—</dd></div>
+            <div><dt>미확인</dt><dd id="sum-unack">—</dd></div>
+          </dl>
+        </div>
+        <div class="toolbar">
+          <div class="seg" role="group" aria-label="보기 방식">
+            <button id="mode-list" class="seg-btn" type="button" aria-pressed="true">상태 목록</button>
+            <button id="mode-map" class="seg-btn" type="button" aria-pressed="false">현장 도면</button>
+          </div>
+          <div class="seg" role="tablist" aria-label="층 선택" id="floor-tabs" hidden>
+            <button id="floor-tab-1" class="seg-btn" type="button" role="tab" aria-selected="true" aria-controls="map-panel" data-floor="1">1층</button>
+            <button id="floor-tab-2" class="seg-btn" type="button" role="tab" aria-selected="false" aria-controls="map-panel" data-floor="2" tabindex="-1">2층</button>
+            <button id="floor-tab-3" class="seg-btn" type="button" role="tab" aria-selected="false" aria-controls="map-panel" data-floor="3" tabindex="-1">3층</button>
+          </div>
+          <div class="dashboard-jumps">
+            <button class="button dashboard-jump" id="jump-queue" type="button">긴급 알림</button>
+            <button class="button dashboard-jump" id="jump-recent" type="button">최근 이벤트</button>
+          </div>
+        </div>
+      </div>
+      <hr class="rule">
+      <div class="wrap grid dash-grid">
+        <section class="dash-main" aria-labelledby="dash-main-title">
+          <h2 id="dash-main-title" class="sr-only">안전모 목록과 현장 도면</h2>
+          <div id="list-panel" class="list-panel">
+            <ul id="helmet-list" class="helmet-list"></ul>
+            <p id="list-empty" class="empty-note">서버 응답 대기</p>
+          </div>
+          <div id="map-panel" class="map-panel" role="tabpanel" aria-labelledby="floor-tab-1" tabindex="0" hidden>
+            <div class="map-scroll">
+              <div id="map-stage" class="map-stage">
+                <svg id="floor-plan" class="floor-plan" viewBox="0 0 1000 620" aria-hidden="true" focusable="false"></svg>
+                <div id="map-markers" class="map-markers"></div>
+              </div>
+            </div>
+            <div class="map-foot">
+              <span id="map-floor-label" class="mono-meta">1층 · 8대 · 배정 구역 · 수동 배치</span>
+              <ul class="legend" aria-label="표시 범례">
+                <li><i class="lg lg-gray" aria-hidden="true"></i>수신 없음</li>
+                <li><i class="lg lg-ok" aria-hidden="true"></i>착용 · 정상</li>
+                <li><i class="lg lg-warn" aria-hidden="true"></i>주의</li>
+                <li><i class="lg lg-alert" aria-hidden="true"></i>위험</li>
+                <li><i class="lg lg-fixed" aria-hidden="true"></i>시연 고정</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <aside class="dash-side" aria-label="선택 장치와 알림">
+          <section class="block queue-block" aria-labelledby="queue-title">
+            <div class="block-head"><h2 id="queue-title" class="card-title" tabindex="-1">긴급 알림</h2><span id="queue-count" class="corner-metric">—</span></div>
+            <ol id="alert-queue" class="alert-queue"></ol>
+            <p id="queue-empty" class="empty-note">유지 중인 사고가 없습니다.</p>
+          </section>
+
+          <section class="block sel-block" aria-labelledby="sel-title">
+            <div class="block-head"><div><p class="section-label"><span aria-hidden="true">/</span> 선택 장치</p><h2 id="sel-title" class="card-title">—</h2></div><span id="sel-source" class="corner-metric">—</span></div>
+            <div class="cctv">
+              <div class="block-head"><p class="section-label"><span aria-hidden="true">/</span> CCTV</p><span id="cctv-camera" class="corner-metric">—</span></div>
+              <div id="selected-camera-screen" class="cctv-screen" role="group" aria-label="선택 구역 CCTV">
+                <span class="cctv-text">CCTV 미연결</span>
+              </div>
+              <p id="cctv-meta" class="mono-meta">—</p>
+            </div>
+            <dl class="kv-list">
+              <div><dt>상태</dt><dd id="sel-state">—</dd></div>
+              <div><dt>층 · 구역</dt><dd id="sel-zone">—</dd></div>
+              <div><dt>배치</dt><dd id="sel-position">배정 구역 · 수동 배치</dd></div>
+              <div><dt>수신</dt><dd id="sel-link">—</dd></div>
+              <div><dt>마지막 수신</dt><dd id="sel-last">—</dd></div>
+              <div><dt>사고</dt><dd id="sel-incident">—</dd></div>
+            </dl>
+            <p id="sel-note" class="block-note" hidden></p>
+            <div class="sel-actions" id="sel-actions">
+              <a id="sel-detail-link" class="button" href="#/devices/H-001">장치 상세</a>
+              <a id="sel-settings-link" class="button" href="#/settings">연결 · 판정 기준</a>
+            </div>
+          </section>
+
+          <section class="block recent-block" aria-labelledby="recent-title">
+            <div class="block-head"><h2 id="recent-title" class="card-title" tabindex="-1">최근 이벤트</h2><a class="text-link" href="#/events">전체 기록</a></div>
+            <ol id="recent-list" class="event-list"></ol>
+            <p id="recent-empty" class="empty-note">기록된 이벤트가 없습니다.</p>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 02 Device detail -->
+    <section class="view" data-view="device" aria-labelledby="device-title" hidden>
+      <div class="wrap grid page-head page-head-sm">
+        <p class="section-label hero-label"><a class="text-link" href="#/dashboard">← 현장 관제</a></p>
+        <div class="page-copy">
+          <p class="section-label"><span aria-hidden="true">/</span> 장치 상세 · <span id="device-id">H-001</span></p>
+          <h1 id="device-title" class="page-title" tabindex="-1">—</h1>
+          <p id="device-lede" class="lede lede-sm"></p>
+          <div class="chooser-row">
+            <label for="device-chooser" class="chooser-label">실제 장치</label>
+            <select id="device-chooser" class="chooser"><option value="H-001">H-001</option><option value="H-002">H-002</option></select>
+          </div>
+        </div>
+      </div>
+      <hr class="rule">
+
+      <div id="device-fixed" class="wrap grid detail-grid" hidden>
+        <section class="block detail-main" aria-labelledby="fixed-title">
+          <p class="section-label"><span aria-hidden="true">/</span> 시연 고정</p>
+          <h2 id="fixed-title" class="card-title">고정 표시 항목 · 센서 없음</h2>
+          <dl class="kv-list kv-wide">
+            <div><dt>종류</dt><dd>시연 고정 항목</dd></div>
+            <div><dt>상태 표시</dt><dd id="fx-state">—</dd></div>
+            <div><dt>층 · 구역</dt><dd id="fx-zone">—</dd></div>
+            <div><dt>배치</dt><dd>배정 구역 · 수동 배치</dd></div>
+            <div><dt>카메라</dt><dd id="fx-camera">—</dd></div>
+            <div><dt>센서 값</dt><dd>측정하지 않음</dd></div>
+            <div><dt>이벤트 · 기록</dt><dd>없음</dd></div>
+            <div><dt>조작</dt><dd>없음 · 연결 · 기준 · 사고 처리 불가</dd></div>
+          </dl>
+          <p class="block-note">실제 장치가 아니며 수신 횟수나 사고 수에 포함되지 않습니다.</p>
+        </section>
+      </div>
+
+      <div id="device-real" class="wrap grid detail-grid">
+        <article class="card" aria-labelledby="card-wear-title">
+          <header class="card-head">
+            <span class="icon-tile" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path d="M3 9h18v6H3zM7 9v3M11 9v3M15 9v3M19 9v3"/></svg></span>
+            <div class="card-head-copy"><p class="section-label"><span aria-hidden="true">/</span> 착용 거리</p><h2 id="card-wear-title" class="card-title">착용 판정</h2></div>
+            <span id="wear-corner" class="corner-metric">—</span>
+          </header>
+          <div class="gauge-box gauge-ring">
+            <svg id="wear-gauge" class="chart" viewBox="0 0 280 248" role="img" aria-labelledby="wear-gauge-title wear-gauge-desc">
+              <title id="wear-gauge-title">착용 거리 원형 게이지</title>
+              <desc id="wear-gauge-desc">측정 대기 중</desc>
+            </svg>
+            <div class="readout"><span id="wear-number" class="big-number">—</span><span class="readout-unit">cm</span><span id="wear-readout-caption" class="readout-caption">내부 거리</span></div>
+          </div>
+          <p class="chart-caption">안전모 안쪽에서 머리까지 거리. 안쪽 호가 착용 구간, 굵은 눈금이 설정 기준.</p>
+          <dl class="foot">
+            <div><dt>착용 구간</dt><dd id="wear-foot-on">—</dd></div>
+            <div><dt>미착용</dt><dd id="wear-foot-off">—</dd></div>
+          </dl>
+        </article>
+
+        <article class="card" aria-labelledby="card-impact-title">
+          <header class="card-head">
+            <span class="icon-tile" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg></span>
+            <div class="card-head-copy"><p class="section-label"><span aria-hidden="true">/</span> 최근 60초 충격</p><h2 id="card-impact-title" class="card-title">충격 감시</h2></div>
+            <span id="impact-corner" class="corner-metric">—</span>
+          </header>
+          <div class="lolli-head"><span id="impact-number" class="big-number">—</span><span class="readout-unit">g</span><span class="readout-caption">60초 구간 최대</span></div>
+          <div class="lolli-box">
+            <svg id="impact-chart" class="chart" height="168" role="img" aria-labelledby="impact-chart-title impact-chart-desc">
+              <title id="impact-chart-title">최근 60초 충격 막대점 그래프</title>
+              <desc id="impact-chart-desc">측정 대기 중</desc>
+            </svg>
+            <p id="impact-empty" class="chart-empty">가속도 수신 대기</p>
+          </div>
+          <div class="time-foot" aria-hidden="true"><span>60초 전</span><span>현재</span></div>
+          <p class="chart-caption">2초 구간별 최대 가속도 크기(g, 중력 포함). 점선이 충격 기준.</p>
+          <dl class="foot">
+            <div><dt>충격 기준</dt><dd id="impact-foot-threshold">—</dd></div>
+            <div><dt>이번 실행 최대</dt><dd id="impact-foot-session">—</dd></div>
+          </dl>
+        </article>
+
+        <article class="card" aria-labelledby="card-motion-title">
+          <header class="card-head">
+            <span class="icon-tile" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></svg></span>
+            <div class="card-head-copy"><p class="section-label"><span aria-hidden="true">/</span> 움직임</p><h2 id="card-motion-title" class="card-title">합성 가속도</h2></div>
+            <span id="motion-corner" class="corner-metric">—</span>
+          </header>
+          <div class="gauge-box gauge-semi">
+            <svg id="motion-gauge" class="chart" viewBox="0 0 300 172" role="img" aria-labelledby="motion-gauge-title motion-gauge-desc">
+              <title id="motion-gauge-title">합성 가속도 반원 계기</title>
+              <desc id="motion-gauge-desc">측정 대기 중</desc>
+            </svg>
+            <div class="readout readout-low"><span id="motion-number" class="big-number">—</span><span class="readout-unit">g</span></div>
+          </div>
+          <p class="chart-caption">√(X²+Y²+Z²), 중력 포함. 정지 시 약 1 g. 눈금 끝은 충격 기준 <span id="motion-scale-max">—</span>.</p>
+          <dl class="foot">
+            <div><dt>구간 최대</dt><dd id="motion-peak">—</dd></div>
+            <div><dt>충격 후 연속 정지</dt><dd id="motion-quiet">—</dd></div>
+          </dl>
+        </article>
+
+        <section class="block detail-main" aria-labelledby="live-title">
+          <p class="section-label"><span aria-hidden="true">/</span> 실시간 값</p>
+          <h2 id="live-title" class="card-title">센서 · 판정</h2>
+          <dl class="kv-list kv-wide">
+            <div><dt>착용 상태</dt><dd id="d-wear">—</dd></div>
+            <div><dt>내부 거리</dt><dd id="d-distance">—</dd></div>
+            <div><dt>거리 상태 코드</dt><dd id="d-distance-status">—</dd></div>
+            <div><dt>충격 상태</dt><dd id="d-impact">—</dd></div>
+            <div><dt>구간 최대</dt><dd id="d-peak">—</dd></div>
+            <div><dt>이번 실행 최대</dt><dd id="d-session-peak">—</dd></div>
+            <div><dt>움직임</dt><dd id="d-movement">—</dd></div>
+            <div><dt>합성 가속도</dt><dd id="d-total">—</dd></div>
+            <div><dt>X / Y / Z</dt><dd id="d-axes">—</dd></div>
+            <div><dt>충격 후 연속 정지</dt><dd id="d-quiet">—</dd></div>
+          </dl>
+        </section>
+        <section class="block detail-side" aria-labelledby="link-title">
+          <p class="section-label"><span aria-hidden="true">/</span> 수신 진단</p>
+          <h2 id="link-title" class="card-title">통신 · 데이터 품질</h2>
+          <dl class="kv-list">
+            <div><dt>수신</dt><dd id="d-online">—</dd></div>
+            <div><dt>포트</dt><dd id="d-port">—</dd></div>
+            <div><dt>연결 단계</dt><dd id="d-conn">—</dd></div>
+            <div><dt>마지막 수신</dt><dd id="d-last">—</dd></div>
+            <div><dt>데이터 형식</dt><dd id="d-protocol">—</dd></div>
+            <div><dt>센서</dt><dd id="d-health">—</dd></div>
+            <div><dt>측정 범위 도달</dt><dd id="d-saturated">—</dd></div>
+            <div><dt>FIFO 수집 공백</dt><dd id="d-gap">—</dd></div>
+            <div><dt>층 · 구역</dt><dd id="d-zone">—</dd></div>
+            <div><dt>카메라</dt><dd id="d-camera">—</dd></div>
+          </dl>
+          <p id="d-protocol-note" class="block-note" hidden>기본 텍스트 형식(legacy)은 구간 최대 가속도, FIFO 공백, 측정 범위 도달 정보를 보내지 않습니다. JSON 펌웨어(Helmet_Node)를 사용하세요.</p>
+          <a class="text-link" id="d-settings-link" href="#/settings">연결 · 판정 기준 열기</a>
+        </section>
+        <section class="block trace-block" aria-labelledby="trace-dist-title">
+          <div class="block-head"><div><p class="section-label"><span aria-hidden="true">/</span> 최근 60초</p><h2 id="trace-dist-title" class="card-title">내부 거리 추이</h2></div><span id="trace-dist-range" class="corner-metric">—</span></div>
+          <div class="trace-box">
+            <svg id="trace-distance" class="chart" height="160" role="img" aria-labelledby="trace-dist-svg-title trace-dist-desc"><title id="trace-dist-svg-title">최근 60초 내부 거리 선 그래프</title><desc id="trace-dist-desc">측정 대기 중</desc></svg>
+            <p id="trace-distance-empty" class="chart-empty">거리 수신 대기</p>
+          </div>
+          <div class="time-foot" aria-hidden="true"><span>60초 전</span><span>현재</span></div>
+          <p class="chart-caption">점선은 착용 상한과 미착용 하한. 측정이 없던 구간은 선을 끊습니다.</p>
+        </section>
+        <section class="block trace-block" aria-labelledby="trace-acc-title">
+          <div class="block-head"><div><p class="section-label"><span aria-hidden="true">/</span> 최근 60초</p><h2 id="trace-acc-title" class="card-title">합성 가속도 추이</h2></div><span id="trace-acc-range" class="corner-metric">—</span></div>
+          <div class="trace-box">
+            <svg id="trace-accel" class="chart" height="160" role="img" aria-labelledby="trace-acc-svg-title trace-acc-desc"><title id="trace-acc-svg-title">최근 60초 합성 가속도 선 그래프</title><desc id="trace-acc-desc">측정 대기 중</desc></svg>
+            <p id="trace-accel-empty" class="chart-empty">가속도 수신 대기</p>
+          </div>
+          <div class="time-foot" aria-hidden="true"><span>60초 전</span><span>현재</span></div>
+          <p class="chart-caption">가속도 크기(g, 중력 포함). 점선은 충격 기준.</p>
+        </section>
+      </div>
+    </section>
+
+    <!-- 03 Events -->
+    <section class="view" data-view="events" aria-labelledby="events-title" hidden>
+      <div class="wrap grid page-head page-head-sm">
+        <p class="section-label hero-label"><span aria-hidden="true">/</span> 이벤트 기록</p>
+        <div class="page-copy">
+          <h1 id="events-title" class="page-title" tabindex="-1">이벤트 기록</h1>
+          <p class="lede lede-sm">실제 장치 2대의 연결 · 착용 · 충격 · 정지 · 기준 변경 · 상황 해제 기록. 화면은 최근 100건, CSV는 최근 100,000건.</p>
+        </div>
+      </div>
+      <hr class="rule">
+      <div class="wrap grid">
+        <p id="incident-history-context" hidden></p>
+        <a id="incident-history-all" class="text-link" href="#/events" hidden>전체 이벤트 보기</a>
+        <form class="filter-bar" id="event-filters" role="search" aria-label="이벤트 검색">
+          <div class="field"><label for="event-search">검색</label><input id="event-search" type="search" placeholder="내용 · 상세 · 번호" autocomplete="off"></div>
+          <div class="field"><label for="event-device-filter">장치</label><select id="event-device-filter"><option value="all">전체</option><option value="H-001">H-001</option><option value="H-002">H-002</option></select></div>
+          <div class="field"><label for="event-filter">등급</label><select id="event-filter"><option value="all">전체</option><option value="danger">경고</option><option value="warning">주의</option><option value="info">정보</option></select></div>
+          <div class="field"><label for="event-ack-filter">인지</label><select id="event-ack-filter"><option value="all">전체</option><option value="open">미인지</option><option value="done">인지 완료</option></select></div>
+          <div class="filter-actions"><button type="reset" class="button">검색 조건 초기화</button><a class="button" id="events-csv" href="/api/fleet/events.csv" download>CSV 내보내기</a></div>
+        </form>
+        <p id="event-count" class="mono-meta event-count" role="status">—</p>
+        <div class="table-scroll span-all" tabindex="0" role="region" aria-label="이벤트 표">
+          <table class="data-table">
+            <thead><tr><th scope="col">번호</th><th scope="col">발생 시각</th><th scope="col">장치</th><th scope="col">등급</th><th scope="col">내용</th><th scope="col" class="num">최대 가속도</th><th scope="col">인지</th></tr></thead>
+            <tbody id="events-body"></tbody>
+          </table>
+          <p id="events-empty" class="empty-note">조건에 맞는 이벤트가 없습니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 Event detail -->
+    <section class="view" data-view="event" aria-labelledby="event-title" hidden>
+      <div class="wrap grid page-head page-head-sm">
+        <p class="section-label hero-label"><a class="text-link" href="#/events">← 이벤트 기록</a></p>
+        <div class="page-copy">
+          <p class="section-label"><span aria-hidden="true">/</span> <span id="event-kicker">이벤트</span></p>
+          <h1 id="event-title" class="page-title" tabindex="-1">이벤트</h1>
+          <p id="event-lede" class="lede lede-sm"></p>
+        </div>
+      </div>
+      <hr class="rule">
+      <div class="wrap grid detail-grid">
+        <section class="block detail-main" aria-labelledby="event-record-title">
+          <p class="section-label"><span aria-hidden="true">/</span> 기록 내용</p>
+          <h2 id="event-record-title" class="card-title">저장된 값</h2>
+          <dl id="event-fields" class="kv-list kv-wide"></dl>
+          <p id="event-missing" class="block-note" hidden>이벤트 기록을 찾을 수 없습니다.</p>
+        </section>
+        <section class="block detail-side" aria-labelledby="event-action-title">
+          <p class="section-label"><span aria-hidden="true">/</span> 처리</p>
+          <h2 id="event-action-title" class="card-title">인지 기록</h2>
+          <p id="event-ack-text" class="block-note">—</p>
+          <button id="event-ack" class="button" type="button" hidden>이 이벤트 인지</button>
+          <a id="event-device-link" class="text-link" href="#/devices/H-001">장치 상세</a>
+          <p class="block-note">인지는 경고를 봤다는 기록입니다. 충격 상황 자체는 해당 장치의 사고 표시에서 현장 확인 후 해제합니다.</p>
+          <div id="event-responses" class="event-responses" hidden>
+            <h3 class="card-title">대응 이력</h3>
+            <ol id="event-response-list"></ol>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- 05 Settings -->
+    <section class="view" data-view="settings" aria-labelledby="settings-title" hidden>
+      <div class="wrap grid page-head page-head-sm">
+        <p class="section-label hero-label"><span aria-hidden="true">/</span> 설정</p>
+        <div class="page-copy">
+          <h1 id="settings-title" class="page-title" tabindex="-1">연결 · 판정 기준</h1>
+          <p class="lede lede-sm">실제 장치별 COM 포트와 판정 기준 10개 항목. 거리는 cm로 입력하고 mm로 저장합니다.</p>
+          <div class="chooser-row">
+            <label for="settings-device" class="chooser-label">대상 장치</label>
+            <select id="settings-device" class="chooser"><option value="H-001">H-001</option><option value="H-002">H-002</option></select>
+            <span id="settings-device-note" class="mono-meta" hidden></span>
+          </div>
+        </div>
+      </div>
+      <hr class="rule">
+      <div class="wrap grid settings-grid">
+        <section class="block connect-block" aria-labelledby="connect-title">
+          <p class="section-label"><span aria-hidden="true">/</span> 장치 연결 · <span id="connect-device">H-001</span></p>
+          <h2 id="connect-title" class="card-title">COM 포트</h2>
+          <div class="field">
+            <label for="port">장치 연결 포트</label>
+            <div class="port-row">
+              <select id="port"><option value="">COM 포트 선택</option></select>
+              <button id="refresh-ports" class="button icon-button" type="button" aria-label="포트 목록 새로고침" title="포트 목록 새로고침"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+            </div>
+          </div>
+          <button id="connect" class="button button-strong" type="button" disabled>장치 연결</button>
+          <p id="connection-note" class="block-note" role="status">연결 상태를 확인하고 있습니다.</p>
+          <dl class="kv-list">
+            <div><dt>연결 단계</dt><dd id="conn-state">—</dd></div>
+            <div><dt>서버 메시지</dt><dd id="conn-message">—</dd></div>
+          </dl>
+          <p class="block-note">Bluetooth는 Windows에 페어링된 <span id="connect-bt-name">HELMET-001</span>의 <b>발신</b> COM 포트를 고릅니다. 한 포트는 한 장치에만 배정됩니다.</p>
+        </section>
+
+        <form id="settings-form" class="block criteria-block" novalidate aria-labelledby="criteria-title">
+          <div class="block-head"><div><p class="section-label"><span aria-hidden="true">/</span> 판정 기준 · <span id="criteria-device">H-001</span></p><h2 id="criteria-title" class="card-title">서버 판정 기준</h2></div><span id="settings-dirty" class="corner-metric" role="status"></span></div>
+          <div class="field field-full"><label for="s-helmet_name">안전모 이름</label><input id="s-helmet_name" name="helmet_name" maxlength="30" required autocomplete="off"></div>
+          <fieldset>
+            <legend class="section-label"><span aria-hidden="true">/</span> 착용</legend>
+            <div class="form-grid">
+              <div class="field"><label for="s-wear_min_mm">유효 최소 거리 <span class="unit">cm</span></label><input id="s-wear_min_mm" name="wear_min_mm" type="number" inputmode="decimal" min="0.1" max="50" step="0.1" required></div>
+              <div class="field"><label for="s-wear_on_max_mm">착용 거리 상한 <span class="unit">cm</span></label><input id="s-wear_on_max_mm" name="wear_on_max_mm" type="number" inputmode="decimal" min="0.2" max="150" step="0.1" required></div>
+              <div class="field"><label for="s-wear_off_min_mm">미착용 거리 하한 <span class="unit">cm</span></label><input id="s-wear_off_min_mm" name="wear_off_min_mm" type="number" inputmode="decimal" min="0.3" max="200" step="0.1" required></div>
+              <div class="field"><label for="s-wear_confirm_seconds">상태 확인 시간 <span class="unit">초</span></label><input id="s-wear_confirm_seconds" name="wear_confirm_seconds" type="number" inputmode="decimal" min="0.2" max="5" step="0.1" required></div>
+            </div>
+            <p class="field-help">최소 거리 미만이나 측정 실패는 판정 불가. 착용 상한과 미착용 하한 사이에서는 이전 판정을 유지합니다.</p>
+          </fieldset>
+          <fieldset>
+            <legend class="section-label"><span aria-hidden="true">/</span> 충격 · 정지 · 수신</legend>
+            <div class="form-grid">
+              <div class="field"><label for="s-impact_g">충격 기준 <span class="unit">g</span></label><input id="s-impact_g" name="impact_g" type="number" inputmode="decimal" min="1.5" max="16" step="0.1" required></div>
+              <div class="field"><label for="s-still_delta_g">정지 변화량 상한 <span class="unit">g</span></label><input id="s-still_delta_g" name="still_delta_g" type="number" inputmode="decimal" min="0.01" max="1" step="0.01" required></div>
+              <div class="field"><label for="s-still_seconds">정지 지속 시간 <span class="unit">초</span></label><input id="s-still_seconds" name="still_seconds" type="number" inputmode="decimal" min="3" max="120" step="1" required></div>
+              <div class="field"><label for="s-settle_seconds">충격 직후 제외 <span class="unit">초</span></label><input id="s-settle_seconds" name="settle_seconds" type="number" inputmode="decimal" min="0.5" max="10" step="0.5" required></div>
+              <div class="field"><label for="s-stale_seconds">수신 끊김 기준 <span class="unit">초</span></label><input id="s-stale_seconds" name="stale_seconds" type="number" inputmode="decimal" min="1" max="10" step="0.5" required></div>
+            </div>
+            <p class="field-help">충격 뒤 연속으로 받은 정상 가속도에서만 정지 시간을 셉니다. 저장하면 이 장치의 착용 · 정지 판정을 다시 시작합니다.</p>
+          </fieldset>
+          <p id="settings-error" class="form-error" role="alert" hidden></p>
+          <div class="form-actions"><button type="button" id="settings-revert" class="button">저장된 값으로 되돌리기</button><button type="submit" id="settings-save" class="button button-strong">기준 저장</button></div>
+        </form>
+
+        <section class="block sound-block" aria-labelledby="sound-title">
+          <p class="section-label"><span aria-hidden="true">/</span> 알림음</p>
+          <h2 id="sound-title" class="card-title">충격 후 정지 경고음</h2>
+          <p class="block-note">이 브라우저 탭에서만 울립니다. 실제 장치 중 하나라도 충격 후 정지가 미확인이면 2.5초마다 울리며, 새로고침하면 다시 켜야 합니다.</p>
+          <button id="sound-toggle" class="button" type="button" aria-pressed="false">경고음 켜기</button>
+        </section>
+      </div>
+    </section>
+
+    <!-- 06 Guide -->
+    <section class="view" data-view="guide" aria-labelledby="guide-title" hidden>
+      <div class="wrap grid page-head page-head-sm">
+        <p class="section-label hero-label"><span aria-hidden="true">/</span> 운영 안내</p>
+        <div class="page-copy">
+          <h1 id="guide-title" class="page-title" tabindex="-1">운영 안내</h1>
+          <p class="lede lede-sm">노트북 한 대와 실제 안전모 2대(H-001, H-002)를 위한 로컬 관제. 나머지 22대는 시연용 고정 표시입니다. 경고가 뜨면 화면보다 현장 확인이 먼저입니다.</p>
+        </div>
+      </div>
+      <hr class="rule">
+      <div class="wrap grid guide-grid">
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <span class="step-no">01</span>
+            <div><p class="section-label"><span aria-hidden="true">/</span> 장치 준비</p><h2 class="card-title">전원과 페어링</h2>
+              <ul>
+                <li>ESP32 본체 USB를 보조배터리 5V에 연결합니다. 센서(VL53L0X, ADXL345)는 3.3V로 동작합니다.</li>
+                <li>펌웨어 ID는 <b>H-001</b>, <b>H-002</b>이고 Bluetooth 이름은 <b>HELMET-001</b>, <b>HELMET-002</b>입니다. 두 대를 같은 ID로 올리면 안 됩니다.</li>
+                <li>Windows Bluetooth 설정에서 각각 페어링하면 COM 포트가 생깁니다. 발신 포트만 데이터를 받습니다.</li>
+              </ul></div>
+          </li>
+          <li class="guide-step">
+            <span class="step-no">02</span>
+            <div><p class="section-label"><span aria-hidden="true">/</span> 서버 · 연결</p><h2 class="card-title">장치별 COM 포트 열기</h2>
+              <ul>
+                <li>안전모_관리.bat의 1번으로 서버를 켜면 127.0.0.1:8877이 열립니다. 이 PC에서만 접속됩니다.</li>
+                <li><a class="text-link" href="#/settings">연결 · 판정 기준</a>에서 대상 장치를 고른 뒤 그 장치의 발신 포트를 선택해 연결합니다. 한 포트를 두 장치에 배정하면 서버가 거부합니다.</li>
+                <li>마지막 수신 후 <span data-setting="stale_seconds">3</span>초가 지나면 수신 중단으로 보고 실시간 값을 비웁니다. 유효 데이터가 6초 동안 없으면 같은 포트를 다시 엽니다.</li>
+              </ul></div>
+          </li>
+          <li class="guide-step">
+            <span class="step-no">03</span>
+            <div><p class="section-label"><span aria-hidden="true">/</span> 판정 읽기</p><h2 class="card-title">서버 판정 (장치별 기준)</h2>
+              <dl class="kv-list rule-list">
+                <div><dt>착용</dt><dd>거리 <span data-setting-cm="wear_min_mm">4.0</span>–<span data-setting-cm="wear_on_max_mm">10.0</span> cm가 <span data-setting="wear_confirm_seconds">1</span>초 유지</dd></div>
+                <div><dt>미착용</dt><dd>거리 <span data-setting-cm="wear_off_min_mm">15.0</span> cm 이상이 <span data-setting="wear_confirm_seconds">1</span>초 유지</dd></div>
+                <div><dt>판정 불가</dt><dd><span data-setting-cm="wear_min_mm">4.0</span> cm 미만, 측정 실패, 수신 중단</dd></div>
+                <div><dt>충격</dt><dd>가속도 크기 <span data-setting="impact_g">6</span> g 이상</dd></div>
+                <div><dt>충격 후 정지</dt><dd><span data-setting="settle_seconds">2</span>초 제외 후 변화량 ≤ <span data-setting="still_delta_g">0.08</span> g가 <span data-setting="still_seconds">10</span>초 연속</dd></div>
+              </dl>
+              <p class="block-note">표시 값은 현재 선택된 실제 장치(<span id="guide-device">H-001</span>)의 기준입니다. “—”는 값이 없다는 뜻이며 안전하다는 뜻이 아닙니다.</p></div>
+          </li>
+          <li class="guide-step">
+            <span class="step-no">04</span>
+            <div><p class="section-label"><span aria-hidden="true">/</span> 현장 도면</p><h2 class="card-title">층 · 구역 배치</h2>
+              <ul>
+                <li>3개 층에 각 8대, 층마다 A 골조 작업 · B 자재 구역 · C 이동·설비 구역이 있습니다. 실제 장치 2대는 1층 A, B 구역입니다.</li>
+                <li>도면 위치는 운영자가 서버 설정에 수동으로 배정한 구역이며 GPS나 위치 추적이 아닙니다.</li>
+                <li>CCTV는 배정 구역의 영상 주소를 설정하면 표시됩니다. 영상이 없으면 CCTV 미연결이 표시됩니다.</li>
+              </ul></div>
+          </li>
+          <li class="guide-step">
+            <span class="step-no">05</span>
+            <div><p class="section-label"><span aria-hidden="true">/</span> 사고 대응</p><h2 class="card-title">인지와 해제는 다릅니다</h2>
+              <ol class="plain-ol">
+                <li>사고 표시가 뜨면 해당 장치 착용자에게 연락하거나 현장으로 갑니다. 다른 층의 사고도 대기열에 남습니다.</li>
+                <li><b>인지 확인</b>은 관제자가 경고를 봤다는 기록입니다. 사고 상태는 그대로 남습니다.</li>
+                <li>주의 단계는 정상 수신을 확인한 뒤 <b>상황 해제</b>를 누릅니다. 위험 단계는 <b>위험 대응</b>에서 현장 확인 결과, 의무대 요청 또는 119 신고를 기록합니다.</li>
+                <li>사고 상태는 자동으로 풀리지 않으며 서버를 재시작해도 유지됩니다.</li>
+              </ol></div>
+          </li>
+          <li class="guide-step">
+            <span class="step-no">06</span>
+            <div><p class="section-label"><span aria-hidden="true">/</span> 한계</p><h2 class="card-title">이 시스템이 하지 않는 일</h2>
+              <ul>
+                <li>실제 센서는 H-001, H-002 두 대뿐입니다. H-003부터 H-024는 고정 표시이며 센서 값, 기록, 조작이 없습니다.</li>
+                <li>카메라 영상, SOS 버튼, 원격 부저, 외부 서버 전송, 사용자 계정 기능은 없습니다.</li>
+                <li>기본 텍스트(legacy) 펌웨어는 짧은 충격을 놓칠 수 있습니다. 기준값은 시험용 기본값이며 실제 착용 상태에서 보정해야 합니다.</li>
+              </ul></div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Not found -->
+    <section class="view" data-view="notfound" aria-labelledby="nf-title" hidden>
+      <div class="wrap grid page-head page-head-sm">
+        <p class="section-label hero-label"><span aria-hidden="true">/</span> 404</p>
+        <div class="page-copy">
+          <h1 id="nf-title" class="page-title" tabindex="-1">없는 화면입니다</h1>
+          <p id="nf-text" class="lede lede-sm">주소를 확인하세요.</p>
+          <p><a class="text-link" href="#/dashboard">현장 관제로 이동</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner"><span class="foot-label">SafeOn · 로컬 관제 127.0.0.1</span><span id="criteria-summary" class="foot-label">—</span></div>
+  </footer>
+
+  <dialog id="clear-dialog" aria-labelledby="clear-title" aria-describedby="clear-desc">
+    <form method="dialog" id="clear-form">
+      <p class="section-label"><span aria-hidden="true">/</span> 상황 해제 · <span id="clear-device">H-001</span></p>
+      <h2 id="clear-title" class="card-title">현장 확인 후 해제</h2>
+      <p id="clear-desc">해제하면 이 장치의 충격 경고가 끝나고 새 충격부터 다시 감시합니다. 기록은 남습니다.</p>
+      <label class="check"><input type="checkbox" id="clear-check"> <span>착용자의 상태를 현장에서 직접 확인했습니다.</span></label>
+      <p id="clear-error" class="form-error" role="alert" hidden></p>
+      <div class="form-actions"><button type="button" id="clear-cancel" class="button">취소</button><button type="button" id="clear-confirm" class="button button-strong" disabled>확인 후 해제</button></div>
+    </form>
+  </dialog>
+  <dialog id="danger-dialog" class="danger-dialog" role="alertdialog" aria-labelledby="danger-title" aria-describedby="danger-location danger-reason">
+    <header class="danger-head">
+      <div>
+        <p class="danger-label">위험</p>
+        <h2 id="danger-title" tabindex="-1"></h2>
+        <p id="danger-location"></p>
+      </div>
+      <button type="button" id="danger-dismiss" class="button">닫기</button>
+    </header>
+    <div class="danger-facts">
+      <p id="danger-reason"></p><p id="danger-sensor-progress" role="status"></p>
+      <div><span>발생 시각</span> <time id="danger-time" class="mono"></time></div>
+    </div>
+    <div class="cctv danger-camera">
+      <div class="danger-camera-label"><span>구역 CCTV</span><span id="danger-camera-id" class="mono-meta"></span></div>
+      <div id="danger-camera-screen" class="cctv-screen" role="group" aria-label="위험 발생 구역 CCTV">
+        <span class="cctv-text">CCTV 미연결</span>
+      </div>
+    </div>
+    <div class="danger-choices" aria-label="감시팀 대응">
+      <button type="button" class="button" data-response="false_alarm">이상 없음</button>
+      <button type="button" class="button" data-response="medical_requested">의무대 투입 요청</button>
+      <button type="button" class="button button-danger" data-response="reported_119">119 신고</button>
+    </div>
+    <form id="danger-response-form" class="danger-response" hidden>
+      <h3 id="danger-response-title"></h3>
+      <p id="danger-response-copy"></p>
+      <div class="field" id="danger-reason-field" hidden>
+        <label for="danger-response-reason">해결 사유</label>
+        <textarea id="danger-response-reason" rows="2" maxlength="500"></textarea>
+      </div>
+      <p class="form-error" id="danger-response-error" role="alert" hidden></p>
+      <div class="form-actions">
+        <button type="button" id="danger-response-cancel" class="button">취소</button>
+        <button type="submit" id="danger-response-confirm" class="button button-strong"></button>
+      </div>
+    </form>
+    <div class="danger-progress">
+      <p id="danger-response-status" role="status" hidden></p>
+      <button type="button" class="button" data-response="response_closed" hidden>대응 종료</button>
+    </div>
+    <footer class="danger-links"><button id="danger-warning-clear" class="button" type="button" hidden>현장 확인 후 상황 해제</button>
+      <a class="text-link" id="danger-device-link" href="#/devices/H-001">안전모 상세</a>
+      <a class="text-link" id="danger-event-link" href="#/events">이벤트 이력</a>
+      <button type="button" id="danger-switch" class="button button-danger" hidden></button>
+      <span id="danger-waiting" class="mono-meta" hidden></span>
+    </footer>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

@@ -1,0 +1,69 @@
+# SafeOn · 스마트 안전모 현장 관제
+
+ESP32 센서 안전모의 **착용 여부, 충격, 충격 후 움직임 없음**을 Bluetooth로 받아 웹 화면에서 관제하는 캡스톤 작품입니다.
+
+![관제 대시보드](docs/screenshots/dashboard.png)
+
+## 담당 역할
+
+<!-- 직접 작성: 참여 인원, 기간, 본인이 맡은 부분 -->
+
+## 주요 기능
+
+- **착용 판정**: 안전모 안쪽 거리 센서로 착용·미착용 구분
+- **충격 감지**: 합성 가속도 6 g 이상이면 충격, 이후 10초 이상 움직임이 없으면 위험 단계
+- **현장 관제**: 3개 층 도면과 상태 목록, 긴급 알림, 구역별 CCTV 화면
+- **사고 대응 기록**: 인지 확인, 조치 기록, 해제 사유 저장, CSV 내보내기
+- **장애 대응**: 수신이 끊기면 측정값을 비우고, 알 수 없는 상태를 정상으로 표시하지 않음
+
+## 시스템 구성
+
+```mermaid
+flowchart LR
+  subgraph Helmet[안전모 2대]
+    T[VL53L0X 거리 센서] --> E[ESP32]
+    A[ADXL345 가속도 센서] --> E
+  end
+  E -- Bluetooth SPP / JSON --> S[FastAPI 서버<br>판정 로직]
+  S --> D[(SQLite)]
+  S -- SSE --> W[웹 관제 화면<br>HTML·CSS·JS]
+```
+
+| 구분 | 사용 기술 |
+| --- | --- |
+| 펌웨어 | Arduino(C++), ESP32, FreeRTOS, Bluetooth Classic SPP |
+| 서버 | Python, FastAPI, pyserial, SQLite |
+| 화면 | HTML, CSS, JavaScript (프레임워크 없음) |
+
+## 화면
+
+| 현장 도면 | 장치 상세 |
+| --- | --- |
+| ![현장 도면](docs/screenshots/floor-map.png) | ![장치 상세](docs/screenshots/device.png) |
+
+> 화면은 안전모를 연결하지 않은 상태에서 캡처했습니다.
+
+## 실행 방법
+
+Windows 10/11, Python 3.10 이상이 필요합니다. 처음 실행할 때는 패키지 설치를 위해 인터넷이 필요합니다.
+
+1. `안전모_관리.bat` 실행 후 `1` 선택
+2. 브라우저에서 `http://127.0.0.1:8877` 확인
+3. 실물 장치가 있으면 `firmware/`의 스케치를 업로드하고, Windows에서 페어링한 뒤 설정 화면에서 COM 포트 선택
+
+펌웨어 업로드 방법은 [firmware/README.md](Helmet_Monitor/firmware/README.md)에 있습니다.
+
+## 테스트
+
+```powershell
+cd Helmet_Monitor
+.venv\Scripts\python.exe -m unittest discover -s tests
+```
+
+## 구현 범위와 한계
+
+- 실제 센서 장치는 2대(H-001, H-002)이며, 나머지 22개(H-003~H-024)는 도면을 채우는 **시연용 고정 항목**입니다.
+- CCTV 화면은 실제 카메라가 아닌 **시연용 영상**입니다.
+- 도면 위 위치는 사람이 지정한 것으로, GPS나 실내 측위가 아닙니다.
+- 로그인, 원격 접속은 구현하지 않은 로컬 전용 시제품입니다.
+- 판정 기준은 초기값이며 현장 적용 전 보정이 필요합니다.

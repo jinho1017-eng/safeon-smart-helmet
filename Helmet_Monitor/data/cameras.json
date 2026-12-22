@@ -1,0 +1,14 @@
+{
+  "F1-A": {
+    "type": "video",
+    "demo": true,
+    "url": "http://127.0.0.1:8877/assets/media/SafeOn_Normal.mp4",
+    "danger_url": "http://127.0.0.1:8877/assets/media/SafeOn_Fall_Review.mp4"
+  },
+  "F1-B": {
+    "type": "video",
+    "demo": true,
+    "url": "http://127.0.0.1:8877/assets/media/SafeOn_Normal_002.mp4",
+    "danger_url": "http://127.0.0.1:8877/assets/media/SafeOn_Fall_002.mp4"
+  }
+}

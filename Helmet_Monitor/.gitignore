@@ -1,0 +1,8 @@
+.venv/
+.venv.broken-*/
+data/*
+!data/cameras.json
+__pycache__/
+*.pyc
+.pytest_cache/
+*.lnk
